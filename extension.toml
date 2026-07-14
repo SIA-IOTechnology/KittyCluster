@@ -1,0 +1,34 @@
+# kittyCluster - marketplace UI extension manifest
+
+id = "kittycluster"
+name = "kittyCluster"
+version = "1.0.0"
+description = "Cluster manager UI for controlling authorized KittySploit nodes"
+author = "KittySploit Team"
+
+extension_type = "UI"
+entry_point = "src/main.py"
+
+[compatibility]
+kittysploit_min = "1.0.0"
+
+[permissions]
+network_access = true
+database_access = true
+sandbox_level = "standard"
+allowed_imports = [
+    "uvicorn",
+    "fastapi",
+    "starlette",
+    "asyncio",
+]
+blocked_imports = []
+hooks = []
+events = []
+middlewares = []
+
+[metadata]
+price = 0.0
+currency = "EUR"
+license = "MIT"
+repository = "https://github.com/SIA-IOTechnology/Kittysploit-framework"

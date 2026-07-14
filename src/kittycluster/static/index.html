@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KittyCluster</title>
+    <link rel="icon" type="image/x-icon" href="/favicon.ico">
+    <link rel="stylesheet" href="style.css?v=22">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fira+Code:wght@400;500&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0">
+    <script src="/kittycluster-config.js"></script>
+</head>
+
+<body>
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-brand">
+            <img src="/logo.png" alt="KittyCluster">
+            <div>
+                <strong>KittyCluster</strong>
+                <small>Control panel</small>
+            </div>
+        </div>
+        <nav class="main-nav" aria-label="Main navigation">
+            <button class="nav-item active" data-view="overview">
+                <span class="material-symbols-outlined">dashboard</span>
+                <span>Nodes</span>
+            </button>
+            <button class="nav-item" data-view="map">
+                <span class="material-symbols-outlined">account_tree</span>
+                <span>Topology</span>
+            </button>
+            <button class="nav-item" data-view="commands">
+                <span class="material-symbols-outlined">terminal</span>
+                <span>Commands</span>
+            </button>
+            <button class="nav-item" data-view="history">
+                <span class="material-symbols-outlined">history</span>
+                <span>History</span>
+            </button>
+        </nav>
+        <div class="sidebar-footer">
+            <button class="nav-item subtle" id="refresh-all" title="Ping all nodes">
+                <span class="material-symbols-outlined">sync</span>
+                <span>Ping all</span>
+            </button>
+        </div>
+    </aside>
+
+    <main class="content-wrapper">
+        <section id="overview-view" class="view-section active">
+            <header class="page-header">
+                <div>
+                    <h1>Nodes</h1>
+                    <p class="page-subtitle">Register and monitor KittySploit slaves from this master.</p>
+                </div>
+                <div class="header-actions">
+                    <div class="status-strip">
+                        <div class="metric">
+                            <span id="metric-online">0</span>
+                            <small>online</small>
+                        </div>
+                        <div class="metric">
+                            <span id="metric-total">0</span>
+                            <small>registered</small>
+                        </div>
+                        <div class="metric">
+                            <span id="metric-commands">0</span>
+                            <small>runs</small>
+                        </div>
+                    </div>
+                    <button class="btn primary" id="open-node-form">
+                        <span class="material-symbols-outlined">add</span>
+                        Add node
+                    </button>
+                </div>
+            </header>
+
+            <section class="panel registry-panel">
+                <div class="table-shell">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Node</th>
+                                <th>Status</th>
+                                <th>Role</th>
+                                <th>Protocol</th>
+                                <th>Endpoint</th>
+                                <th>Last seen</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="nodes-table"></tbody>
+                    </table>
+                </div>
+            </section>
+        </section>
+
+        <section id="map-view" class="view-section">
+            <header class="page-header compact">
+                <div>
+                    <h1>Topology</h1>
+                    <p class="page-subtitle">Drag to pan, scroll to zoom. Node positions stay fixed on the canvas.</p>
+                </div>
+                <button class="btn secondary" id="reload-topology">
+                    <span class="material-symbols-outlined">refresh</span>
+                    Refresh
+                </button>
+            </header>
+            <div class="topology-layout">
+                <section class="panel topology-canvas-panel">
+                    <div id="cluster-topology" class="cluster-topology" aria-label="Cluster topology">
+                        <div id="topology-viewport" class="topology-viewport" tabindex="0" aria-label="Topology map. Drag to pan, scroll to zoom.">
+                            <div id="topology-stage" class="topology-stage">
+                                <svg id="topology-svg" class="topology-svg" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet"></svg>
+                                <div id="topology-nodes" class="topology-nodes"></div>
+                            </div>
+                        </div>
+                        <div class="topology-map-controls">
+                            <button type="button" id="topology-zoom-out" class="icon-button subtle" title="Zoom out">
+                                <span class="material-symbols-outlined">remove</span>
+                            </button>
+                            <span id="topology-zoom-level" class="topology-zoom-level">100%</span>
+                            <button type="button" id="topology-zoom-in" class="icon-button subtle" title="Zoom in">
+                                <span class="material-symbols-outlined">add</span>
+                            </button>
+                            <button type="button" id="topology-zoom-reset" class="icon-button subtle" title="Fit all nodes">
+                                <span class="material-symbols-outlined">fit_screen</span>
+                            </button>
+                        </div>
+                    </div>
+                </section>
+                <aside class="panel topology-sidebar">
+                    <div class="panel-header">
+                        <div>
+                            <p class="eyebrow">Selected node</p>
+                            <h2 id="selected-node-title">None</h2>
+                        </div>
+                        <span id="selected-node-status" class="status-pill status-unknown">unknown</span>
+                    </div>
+                    <div id="selected-node-detail" class="detail-list"></div>
+                    <div id="selected-node-actions" class="detail-actions"></div>
+                    <div class="topology-node-list">
+                        <div class="panel-header compact-header">
+                            <h3>All nodes</h3>
+                        </div>
+                        <div id="topology-node-cards" class="node-card-list"></div>
+                    </div>
+                </aside>
+            </div>
+        </section>
+
+        <section id="commands-view" class="view-section">
+            <header class="page-header compact">
+                <div>
+                    <h1>Commands</h1>
+                    <p class="page-subtitle">Remote KittySploit shell — output is kept for the session.</p>
+                </div>
+            </header>
+            <section class="panel shell-panel">
+                <div class="shell-toolbar">
+                    <div class="shell-toolbar-main">
+                        <label class="shell-field">
+                            <span>Target</span>
+                            <select id="command-target"></select>
+                        </label>
+                        <label class="shell-field shell-field-timeout">
+                            <span>Timeout</span>
+                            <input id="command-timeout" type="number" min="1" max="300" value="30">
+                        </label>
+                        <div id="classification" class="classification-inline"></div>
+                    </div>
+                    <div class="shell-toolbar-actions">
+                        <button type="button" class="btn secondary compact" id="clear-shell" title="Clear output (clear)">
+                            <span class="material-symbols-outlined">mop</span>
+                            Clear
+                        </button>
+                    </div>
+                </div>
+                <div class="shell-container">
+                    <div id="shell-output" class="shell-output" role="log" aria-live="polite" tabindex="0"></div>
+                    <form id="command-form" class="shell-input-row">
+                        <span id="shell-prompt" class="shell-prompt" aria-hidden="true">kittycluster [all] ›</span>
+                        <input id="command-input" type="text" autocomplete="off" spellcheck="false" placeholder="help, show modules, sessions -l…" aria-label="Command input">
+                    </form>
+                </div>
+                <div class="shell-footer">
+                    <div class="quick-commands" id="quick-commands">
+                        <button type="button" class="chip" data-command="help">help</button>
+                        <button type="button" class="chip" data-command="show modules">show modules</button>
+                        <button type="button" class="chip" data-command="sessions -l">sessions -l</button>
+                        <button type="button" class="chip" data-command="workspaces">workspaces</button>
+                    </div>
+                    <small class="shell-hint">Enter to run · ↑↓ history · <kbd>clear</kbd> wipes output</small>
+                </div>
+            </section>
+        </section>
+
+        <section id="history-view" class="view-section">
+            <header class="page-header compact">
+                <div>
+                    <h1>History</h1>
+                    <p class="page-subtitle">Recent command dispatches across the cluster.</p>
+                </div>
+                <div class="header-actions">
+                    <button class="btn secondary" id="clear-history" title="Delete all history entries">
+                        <span class="material-symbols-outlined">delete_sweep</span>
+                        Clear
+                    </button>
+                    <button class="btn secondary" id="reload-history">
+                        <span class="material-symbols-outlined">refresh</span>
+                        Refresh
+                    </button>
+                </div>
+            </header>
+            <section class="panel history-panel">
+                <div class="history-table-wrap">
+                    <table class="history-table">
+                        <colgroup>
+                            <col class="history-col-time">
+                            <col class="history-col-command">
+                            <col class="history-col-target">
+                            <col class="history-col-result">
+                        </colgroup>
+                        <thead>
+                            <tr>
+                                <th>Time</th>
+                                <th>Command</th>
+                                <th>Target</th>
+                                <th>Result</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-list"></tbody>
+                    </table>
+                </div>
+                <footer id="history-pagination" class="history-pagination" hidden></footer>
+            </section>
+        </section>
+    </main>
+
+    <div id="node-drawer" class="drawer" aria-hidden="true">
+        <div class="drawer-backdrop" data-close-drawer></div>
+        <aside class="drawer-panel" role="dialog" aria-labelledby="node-form-title">
+            <div class="drawer-header">
+                <div>
+                    <p class="eyebrow">Node registry</p>
+                    <h2 id="node-form-title">Add node</h2>
+                </div>
+                <button class="icon-button subtle" id="close-node-form" title="Close">
+                    <span class="material-symbols-outlined">close</span>
+                </button>
+            </div>
+            <form id="node-form" class="node-form">
+                <input type="hidden" id="node-id">
+                <label>
+                    <span>Name</span>
+                    <input id="node-name" name="name" autocomplete="off" required placeholder="lab-node-01">
+                </label>
+                <label>
+                    <span>Endpoint URL</span>
+                    <input id="node-url" name="base_url" autocomplete="off" required placeholder="http://127.0.0.1:5000">
+                    <small class="field-hint">
+                        Use an absolute <code>http(s)://</code> URL.
+                        <details class="hint-details">
+                            <summary>Examples (API / RPC)</summary>
+                            <div class="hint-details-body">
+                                <div><strong>API (HTTP)</strong>: <code>python3 kittyconsole.py --api --api-host 0.0.0.0 --api-port 5000 --api-key "toto"</code></div>
+                                <div><strong>API (HTTPS, self-signed)</strong>: <code>python3 kittyconsole.py --api --api-host 0.0.0.0 --api-port 5000 --api-key "toto" --ssl --ssl-generate</code></div>
+                                <div><strong>RPC (HTTP)</strong>: <code>python3 kittyconsole.py --rpc --rpc-host 0.0.0.0 --rpc-port 8888 --api-key "toto"</code></div>
+                                <div><strong>RPC (HTTPS, self-signed)</strong>: <code>python3 kittyconsole.py --rpc --rpc-host 0.0.0.0 --rpc-port 8888 --api-key "toto" --ssl --ssl-generate</code></div>
+                                <div><strong>RPC URL</strong> must end with <code>/RPC2</code> (example: <code>https://127.0.0.1:8888/RPC2</code>).</div>
+                            </div>
+                        </details>
+                    </small>
+                </label>
+                <label>
+                    <span>Token</span>
+                    <input id="node-token" name="token" autocomplete="off" type="password" placeholder="relay: same as --api-key">
+                    <small id="node-token-hint" class="field-hint">Relay: must match <code>--api-key</code> on kittycluster_relay.py. Slave: same as kittyconsole <code>--api-key</code>.</small>
+                </label>
+                <div class="form-row">
+                    <label>
+                        <span>Role</span>
+                        <select id="node-role" name="role">
+                            <option value="slave">slave</option>
+                            <option value="relay">relay</option>
+                        </select>
+                    </label>
+                </div>
+                <div id="relay-setup" class="relay-setup" hidden>
+                    <div class="relay-setup-header">
+                        <strong>Relay agent</strong>
+                        <a class="btn secondary compact" id="download-relay-agent" href="/api/relay/agent" download="kittycluster_relay.py">
+                            <span class="material-symbols-outlined">download</span>
+                            Download
+                        </a>
+                    </div>
+                    <p class="field-hint">Run on a host reachable by this master. The relay <strong>listens</strong> for KittyCluster and <strong>forwards</strong> to your KittySploit slave.</p>
+                    <div class="form-row relay-slave-fields">
+                        <label>
+                            <span>Slave host</span>
+                            <input id="relay-slave-host" autocomplete="off" placeholder="127.0.0.1">
+                        </label>
+                        <label>
+                            <span>Slave port</span>
+                            <input id="relay-slave-port" type="number" min="1" max="65535" value="5000">
+                        </label>
+                    </div>
+                    <label>
+                        <span>Slave API key</span>
+                        <input id="relay-slave-token" autocomplete="off" type="password" placeholder="same as --api-key on slave">
+                    </label>
+                    <label>
+                        <span>Listen port</span>
+                        <input id="relay-listen-port" type="number" min="1" max="65535" value="6000" autocomplete="off">
+                        <small class="field-hint">Port the relay listens on — use the same value in the endpoint URL below.</small>
+                    </label>
+                    <label class="toggle-row relay-ssl-toggle">
+                        <input id="relay-ssl-lab" type="checkbox">
+                        <span>Self-signed HTTPS (lab)</span>
+                    </label>
+                    <small id="relay-ssl-hint" class="field-hint">
+                        Relay and slave use HTTPS with auto-generated certs. KittyCluster will accept the relay cert (Insecure TLS).
+                    </small>
+                    <div class="relay-endpoint-hint">
+                        <span class="field-hint">Register this endpoint:</span>
+                        <code id="relay-endpoint-url">http://127.0.0.1:6000</code>
+                    </div>
+                    <details class="hint-details" open>
+                        <summary>1. Start relay (this host)</summary>
+                        <div class="hint-details-body">
+                            <code id="relay-start-cmd" class="relay-cmd"></code>
+                        </div>
+                    </details>
+                    <details class="hint-details" id="relay-slave-cmd-panel">
+                        <summary>2. Start slave (target host)</summary>
+                        <div class="hint-details-body">
+                            <code id="relay-slave-cmd" class="relay-cmd"></code>
+                            <div class="field-hint">Run kittyconsole on the machine the relay forwards to.</div>
+                        </div>
+                    </details>
+                </div>
+                <div id="node-tls-field">
+                    <label class="toggle-row">
+                        <input id="node-tls-no-verify" name="tls_no_verify" type="checkbox">
+                        <span>Insecure TLS (self-signed)</span>
+                    </label>
+                    <small id="node-tls-hint" class="field-hint">Required when the node URL uses <code>https://</code> with a self-signed certificate.</small>
+                </div>
+                <label>
+                    <span>Tags</span>
+                    <input id="node-tags" name="tags" autocomplete="off" placeholder="prod, eu-west">
+                </label>
+                <label>
+                    <span>Note</span>
+                    <textarea id="node-note" name="note" rows="3"></textarea>
+                </label>
+                <div class="drawer-actions">
+                    <button class="btn secondary" type="button" id="reset-node-form">Clear</button>
+                    <button class="btn primary" type="submit">
+                        <span class="material-symbols-outlined">save</span>
+                        Save node
+                    </button>
+                </div>
+            </form>
+        </aside>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script src="app.js?v=30" defer></script>
+</body>
+
+</html>
